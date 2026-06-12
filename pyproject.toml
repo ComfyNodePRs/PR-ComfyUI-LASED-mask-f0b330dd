@@ -1,0 +1,14 @@
+[project]
+name = "comfyui-lased-mask"
+description = "LASED (Learning Ant Swarm Edge Detection) nodes: a colour-region-aware, learnable edge/contour extractor with a sticky-latch masking mode. Swarm Edge, Multi-Seed, Food Map, Overlay and Animate nodes."
+version = "0.1.0"
+license = { file = "LICENSE" }
+dependencies = ["numpy"]
+
+[project.urls]
+Repository = "https://github.com/MushroomFleet/ComfyUI-LASED-mask"
+
+[tool.comfy]
+PublisherId = "mushroomfleet"
+DisplayName = "ComfyUI-LASED-mask"
+Icon = ""

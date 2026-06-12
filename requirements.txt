@@ -1,0 +1,3 @@
+numpy
+# optional, faster diffusion + component labelling (ComfyUI usually ships it already):
+# scipy
