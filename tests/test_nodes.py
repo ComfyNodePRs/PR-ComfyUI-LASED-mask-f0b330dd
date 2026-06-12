@@ -112,6 +112,28 @@ def test_animate():
     assert not torch.equal(frames[0], frames[-1]), "the contour should emerge across frames"
 
 
+def test_point_picker():
+    img = blob_image()  # 160x160
+    node = nodes.LasedPointPicker()
+    out = node.run(img, point="0.5,0.5")  # fractional form
+    assert out["result"] == (80, 80, "80,80")
+    assert out["ui"]["images"] == []  # no ComfyUI server in tests -> no preview written
+    out = node.run(img, point="30, 40")  # absolute-pixel form
+    assert out["result"] == (30, 40, "30,40")
+    out = node.run(img, point="500,500")  # clamped to the image
+    assert out["result"] == (159, 159, "159,159")
+
+
+def test_point_picker_parse_errors():
+    for bad in ("nonsense", "1,2,3", "-4,8", ""):
+        try:
+            nodes.LasedPointPicker._parse_point(bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"expected ValueError for point {bad!r}")
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

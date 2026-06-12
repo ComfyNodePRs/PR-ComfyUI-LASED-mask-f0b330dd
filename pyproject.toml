@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-lased-mask"
-description = "LASED (Learning Ant Swarm Edge Detection) nodes: a colour-region-aware, learnable edge/contour extractor with a sticky-latch masking mode. Swarm Edge, Multi-Seed, Food Map, Overlay and Animate nodes."
+description = "LASED (Learning Ant Swarm Edge Detection) nodes: a colour-region-aware, learnable edge/contour extractor with a sticky-latch masking mode. Swarm Edge, Multi-Seed, Food Map, Overlay, Animate and Point Picker nodes."
 version = "0.1.0"
 license = { file = "LICENSE" }
 dependencies = ["numpy"]

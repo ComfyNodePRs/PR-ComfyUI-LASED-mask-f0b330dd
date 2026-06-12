@@ -35,6 +35,25 @@ diffusion and component labelling; everything falls back to pure numpy without i
 | **LASED Food Map** | `IMAGE`, `food MASK`, seed point, params | `IMAGE`, `MASK` | The mask is standing food/reward: the swarm is biased toward (and reinforces) your chosen contours — the offline analogue of interactive "success clicks". |
 | **LASED Overlay** | `IMAGE`, edge `IMAGE`, colour, alpha | `IMAGE` | Glowing-contour composite for previews. |
 | **LASED Animate** | `IMAGE`, seed point, params, `frames` | `IMAGE` batch | The simulation as frames — feed to video-combine / preview-animation nodes. |
+| **LASED Point Picker** | `IMAGE`, `point` | `seed_x` INT, `seed_y` INT, `point_str` STRING | Visual point-and-click seed picker: the image shows inside the node, click to place the crosshair, wire the outputs into the swarm nodes. |
+
+### LASED Point Picker
+
+Picking `seed_x`/`seed_y` by hand is fiddly, so the **LASED Point Picker** node shows the
+input image *inside the node* and turns a click into coordinates:
+
+1. Connect the same `IMAGE` that feeds your swarm node to the picker's `image` input.
+2. Press **↻ refresh preview**. If the image traces back to a `LoadImage`/`LoadImageMask`,
+   the file is shown instantly with no execution; otherwise the picker queues a *partial
+   execution* of just its upstream subgraph (needs ComfyUI ≥ 0.3.41). Running the full
+   workflow once also (re)loads the preview.
+3. Click (or drag) on the preview to place the crosshair — the live pixel readout is shown
+   bottom-left. The choice is stored in the `point` widget as image fractions (`0.5,0.5`),
+   so it stays valid if the image is swapped for a different resolution; you can also type
+   absolute pixels (values > 1) by hand.
+4. On the swarm node, convert the `seed_x`/`seed_y` widgets to inputs and connect the
+   picker's INT outputs. The `point_str` output (`"x,y"`) can feed Multi-Seed's `seeds`
+   field via a string-concat node when collecting several picks.
 
 ### Classic vs masking mode
 
@@ -66,11 +85,23 @@ Every swarm-running node has a `mode` switch:
 
 Coordinates (`seed_x`/`seed_y`, multi-seed points) are in **input-image pixels**.
 
-## Smoke test
+## Example workflows
 
-`workflows/lased_smoke.json` — load an image → **LASED Swarm Edge** → **LASED Overlay** →
-save (overlay + raw edge map). Open it in ComfyUI, point `LoadImage` at any picture, set
-`seed_x`/`seed_y` to a pixel inside the colour region you want traced, and queue.
+Every node has a drop-in example in `workflows/` — open one in ComfyUI, point `LoadImage`
+at any picture, set the seed coordinates to a pixel inside the colour region you want
+traced, and queue.
+
+- `lased_smoke.json` — smoke test: **LASED Swarm Edge** → **LASED Overlay** → save
+  (overlay + raw edge map).
+- `lased_multi_seed.json` — **LASED Multi-Seed**: one swarm per `x,y; x,y` point, merged
+  edge field overlaid plus the union mask saved via `MaskToImage`.
+- `lased_food_map.json` — **LASED Food Map**: a second `LoadImageMask` provides the food
+  MASK (paint bright where you want the contour rewarded), biasing the swarm toward those
+  edges.
+- `lased_animate.json` — **LASED Animate**: captures the contour emerging over the run and
+  saves it with `SaveAnimatedWEBP`.
+- `lased_point_picker.json` — **LASED Point Picker** driving **LASED Swarm Edge**: refresh
+  the preview, click the region you want traced, queue.
 
 ## Tests
 

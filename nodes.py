@@ -25,6 +25,8 @@ Conventions:
 
 from __future__ import annotations
 
+import os
+import uuid
 from typing import List, Optional, Tuple
 
 import numpy as np
@@ -34,6 +36,13 @@ try:
     from .lased_core import LasedSwarm
 except ImportError:  # imported outside the package (tests, standalone use)
     from lased_core import LasedSwarm
+
+try:  # only available inside a running ComfyUI; used for the point-picker preview
+    import folder_paths
+    from PIL import Image as _PILImage
+except ImportError:
+    folder_paths = None
+    _PILImage = None
 
 CATEGORY = "LASED"
 
@@ -112,6 +121,17 @@ def _parse_color(hex_str: str) -> Tuple[int, int, int]:
     if len(s) != 6:
         raise ValueError(f"expected a #RRGGBB colour, got {hex_str!r}")
     return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+
+
+def _save_ui_preview(img_u8: np.ndarray) -> List[dict]:
+    """Write a temp PNG and return ComfyUI ui-image records (empty outside ComfyUI)."""
+    if folder_paths is None or _PILImage is None:
+        return []
+    d = folder_paths.get_temp_directory()
+    os.makedirs(d, exist_ok=True)
+    name = f"lased_pick_{uuid.uuid4().hex[:12]}.png"
+    _PILImage.fromarray(img_u8).save(os.path.join(d, name), compress_level=1)
+    return [{"filename": name, "subfolder": "", "type": "temp"}]
 
 
 # ----------------------------------------------------------------------------------------------- #
@@ -422,12 +442,72 @@ class LasedAnimate:
         return (_uint8_to_image(captured),)
 
 
+# ----------------------------------------------------------------------------------------------- #
+# LASED Point Picker
+# ----------------------------------------------------------------------------------------------- #
+class LasedPointPicker:
+    """Visual seed-point picker: click on the image preview, output seed_x / seed_y.
+
+    The companion frontend extension (`web/lased_point_picker.js`) renders the input
+    image inside the node, lets the user click/drag a crosshair, and stores the choice
+    in the `point` widget. At execution time the point is resolved against the actual
+    image dimensions and emitted as INT coordinates plus a 'x,y' STRING (which the
+    Multi-Seed `seeds` field also accepts).
+    """
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "image": ("IMAGE",),
+                "point": ("STRING", {
+                    "default": "0.5,0.5",
+                    "tooltip": "Picked point. Values <= 1.0 are image fractions (what "
+                               "clicking writes); larger values are absolute pixels.",
+                }),
+            }
+        }
+
+    RETURN_TYPES = ("INT", "INT", "STRING")
+    RETURN_NAMES = ("seed_x", "seed_y", "point_str")
+    FUNCTION = "run"
+    OUTPUT_NODE = True
+    CATEGORY = CATEGORY
+    DESCRIPTION = ("Point-and-click seed picker: shows the input image inside the node "
+                   "(refresh button loads it without running the whole workflow), click "
+                   "to place the crosshair, then wire seed_x/seed_y into the LASED swarm "
+                   "nodes (convert their seed widgets to inputs).")
+
+    @staticmethod
+    def _parse_point(point: str) -> Tuple[float, float]:
+        parts = [s.strip() for s in str(point).replace(";", ",").split(",") if s.strip()]
+        if len(parts) != 2:
+            raise ValueError(f"bad point {point!r}; expected 'x,y'")
+        fx, fy = float(parts[0]), float(parts[1])
+        if fx < 0 or fy < 0:
+            raise ValueError(f"bad point {point!r}; coordinates must be >= 0")
+        return fx, fy
+
+    def run(self, image, point):
+        fx, fy = self._parse_point(point)
+        H, W = int(image.shape[1]), int(image.shape[2])
+        if fx <= 1.0 and fy <= 1.0:  # fractional form (what the click UI writes)
+            x, y = round(fx * (W - 1)), round(fy * (H - 1))
+        else:  # absolute pixels (manual entry)
+            x, y = round(fx), round(fy)
+        x = int(np.clip(x, 0, W - 1))
+        y = int(np.clip(y, 0, H - 1))
+        ui_images = _save_ui_preview(_batch_to_uint8(image)[0])
+        return {"ui": {"images": ui_images}, "result": (x, y, f"{x},{y}")}
+
+
 NODE_CLASS_MAPPINGS = {
     "LasedSwarmEdge": LasedSwarmEdge,
     "LasedMultiSeed": LasedMultiSeed,
     "LasedFoodMap": LasedFoodMap,
     "LasedOverlay": LasedOverlay,
     "LasedAnimate": LasedAnimate,
+    "LasedPointPicker": LasedPointPicker,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -436,4 +516,5 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "LasedFoodMap": "LASED Food Map",
     "LasedOverlay": "LASED Overlay",
     "LasedAnimate": "LASED Animate",
+    "LasedPointPicker": "LASED Point Picker",
 }
